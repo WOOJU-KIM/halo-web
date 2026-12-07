@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Badge } from '@astryxdesign/core/Badge';
+import { useMemo, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Divider } from '@astryxdesign/core/Divider';
@@ -11,8 +10,9 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Table, pixel, proportional } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
 
-import { subscribeMonitor } from './data/adapter';
+import { useFtpStore } from './data/store';
 import {
+  PRIORITY_LABEL,
   STATUS_LABEL,
   doneChunks,
   etaSeconds,
@@ -20,81 +20,23 @@ import {
   formatClock,
   formatEta,
   progressRatio,
-  type EventKind,
-  type JobStatus,
-  type MonitorSnapshot,
   type TransferJob,
 } from './data/types';
 import { ChunkGrid, ChunkLegend } from './components/ChunkGrid';
 import { ThroughputChart } from './components/ThroughputChart';
-
-const STATUS_BADGE: Record<
-  JobStatus,
-  'info' | 'warning' | 'success' | 'error' | 'neutral'
-> = {
-  transferring: 'info',
-  resuming: 'warning',
-  completed: 'success',
-  failed: 'error',
-  paused: 'neutral',
-};
-
-const STATUS_DOT: Record<
-  JobStatus,
-  'accent' | 'warning' | 'success' | 'error' | 'neutral'
-> = {
-  transferring: 'accent',
-  resuming: 'warning',
-  completed: 'success',
-  failed: 'error',
-  paused: 'neutral',
-};
-
-const EVENT_DOT: Record<EventKind, 'accent' | 'warning' | 'success' | 'error' | 'neutral'> = {
-  started: 'accent',
-  'chunk-done': 'neutral',
-  disconnected: 'error',
-  resumed: 'warning',
-  'chunk-failed': 'error',
-  checksum: 'success',
-  completed: 'success',
-  failed: 'error',
-  paused: 'neutral',
-};
+import {
+  EVENT_DOT,
+  JobControls,
+  STATUS_DOT,
+  StatCard,
+  StatusBadge,
+} from './components/shared';
 
 type JobRow = TransferJob & Record<string, unknown>;
 
-function StatCard({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  value: string;
-  sub: string;
-}) {
-  return (
-    <Card padding={4}>
-      <VStack gap={1}>
-        <Text type="label" color="secondary">
-          {label}
-        </Text>
-        <Text type="display-3" weight="semibold" hasTabularNumbers>
-          {value}
-        </Text>
-        <Text type="supporting" color="secondary">
-          {sub}
-        </Text>
-      </VStack>
-    </Card>
-  );
-}
-
 export function MonitorPage() {
-  const [snapshot, setSnapshot] = useState<MonitorSnapshot | null>(null);
+  const snapshot = useFtpStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-
-  useEffect(() => subscribeMonitor(setSnapshot), []);
 
   const jobs = useMemo(() => snapshot?.jobs ?? [], [snapshot]);
   const selected =
@@ -109,12 +51,13 @@ export function MonitorPage() {
   const doneTotal = jobs.reduce((sum, j) => sum + doneChunks(j), 0);
   const totalRetries = jobs.reduce((sum, j) => sum + j.retries, 0);
   const completedCount = jobs.filter((j) => j.status === 'completed').length;
+  const failedCount = jobs.filter((j) => j.status === 'failed').length;
 
   const columns = [
     {
       key: 'fileName',
       header: '파일',
-      width: proportional(3, { minWidth: 260 }),
+      width: proportional(3, { minWidth: 240 }),
       renderCell: (job: JobRow) => (
         <VStack gap={0.5}>
           <Button
@@ -134,7 +77,7 @@ export function MonitorPage() {
     {
       key: 'size',
       header: '크기',
-      width: pixel(90),
+      width: pixel(84),
       align: 'end' as const,
       renderCell: (job: JobRow) => (
         <Text hasTabularNumbers>{formatBytes(job.sizeBytes)}</Text>
@@ -143,7 +86,7 @@ export function MonitorPage() {
     {
       key: 'progress',
       header: '진행률',
-      width: proportional(1.5, { minWidth: 140 }),
+      width: proportional(1.4, { minWidth: 130 }),
       renderCell: (job: JobRow) => (
         <VStack gap={0.5}>
           <ProgressBar
@@ -161,49 +104,39 @@ export function MonitorPage() {
             }
           />
           <Text type="supporting" color="secondary" hasTabularNumbers>
-            {(progressRatio(job) * 100).toFixed(1)}%
+            {(progressRatio(job) * 100).toFixed(1)}% · {doneChunks(job)}/
+            {job.chunks.length} 청크
           </Text>
         </VStack>
       ),
     },
     {
-      key: 'chunks',
-      header: '청크',
-      width: pixel(110),
-      align: 'end' as const,
-      renderCell: (job: JobRow) => (
-        <Text hasTabularNumbers>
-          {doneChunks(job)} / {job.chunks.length}
-        </Text>
-      ),
-    },
-    {
       key: 'speed',
-      header: '속도',
-      width: pixel(110),
+      header: '속도 / ETA',
+      width: pixel(120),
       align: 'end' as const,
       renderCell: (job: JobRow) => (
-        <Text hasTabularNumbers>
-          {job.speedMBps > 0 ? `${job.speedMBps.toFixed(0)} MB/s` : '—'}
-        </Text>
-      ),
-    },
-    {
-      key: 'eta',
-      header: 'ETA',
-      width: pixel(100),
-      align: 'end' as const,
-      renderCell: (job: JobRow) => (
-        <Text hasTabularNumbers>{formatEta(etaSeconds(job))}</Text>
+        <VStack gap={0.5}>
+          <Text hasTabularNumbers>
+            {job.speedMBps > 0 ? `${job.speedMBps.toFixed(0)} MB/s` : '—'}
+          </Text>
+          <Text type="supporting" color="secondary" hasTabularNumbers>
+            ETA {formatEta(etaSeconds(job))}
+          </Text>
+        </VStack>
       ),
     },
     {
       key: 'status',
       header: '상태',
-      width: pixel(110),
-      renderCell: (job: JobRow) => (
-        <Badge variant={STATUS_BADGE[job.status]} label={STATUS_LABEL[job.status]} />
-      ),
+      width: pixel(96),
+      renderCell: (job: JobRow) => <StatusBadge status={job.status} />,
+    },
+    {
+      key: 'controls',
+      header: '컨트롤',
+      width: pixel(250),
+      renderCell: (job: JobRow) => <JobControls job={job} />,
     },
   ];
 
@@ -219,18 +152,28 @@ export function MonitorPage() {
           <Text color="secondary">
             연결이 끊겨도 마지막 완료 청크부터 재개합니다. 전체 {jobs.length}건 중{' '}
             {activeCount}건 진행 중, {completedCount}건 완료
+            {failedCount > 0 ? `, ${failedCount}건 실패` : ''}
             {snapshot?.isSimulated ? ' · 시뮬레이션 데이터' : ''}
           </Text>
         </VStack>
-        <HStack gap={2} vAlign="center">
-          <StatusDot
-            variant={activeCount > 0 ? 'accent' : 'neutral'}
-            label="실시간 갱신 중"
-            isPulsing={activeCount > 0}
-          />
-          <Text type="supporting" color="secondary">
-            {snapshot ? `${formatClock(snapshot.updatedAt)} 갱신` : '연결 중…'}
-          </Text>
+        <HStack gap={3} vAlign="center">
+          <HStack gap={2} vAlign="center">
+            <StatusDot
+              variant={activeCount > 0 ? 'accent' : 'neutral'}
+              label="실시간 갱신 중"
+              isPulsing={activeCount > 0}
+            />
+            <Text type="supporting" color="secondary">
+              {snapshot ? `${formatClock(snapshot.updatedAt)} 갱신` : '연결 중…'}
+            </Text>
+          </HStack>
+          <Button
+            label="새 전송"
+            variant="primary"
+            href="#/ftp-transfer/new"
+          >
+            새 전송
+          </Button>
         </HStack>
       </HStack>
 
@@ -238,7 +181,7 @@ export function MonitorPage() {
         <StatCard
           label="진행 중 전송"
           value={`${activeCount}건`}
-          sub={`전체 ${jobs.length}건 · 완료 ${completedCount}건`}
+          sub={`전체 ${jobs.length}건 · 완료 ${completedCount}건 · 실패 ${failedCount}건`}
         />
         <StatCard
           label="전체 처리량"
@@ -272,7 +215,8 @@ export function MonitorPage() {
             density="balanced"
           />
           <Text type="supporting" color="secondary">
-            파일명을 누르면 아래에 청크 단위 상세가 표시됩니다.
+            파일명을 누르면 아래에 청크 단위 상세가 표시됩니다. 일시정지·재개·취소·재전송은
+            바로 적용됩니다.
           </Text>
         </VStack>
       </Card>
@@ -287,16 +231,16 @@ export function MonitorPage() {
                   {selected.source} → {selected.target}
                 </Text>
               </VStack>
-              <HStack gap={2} vAlign="center">
-                <StatusDot
-                  variant={STATUS_DOT[selected.status]}
-                  label={STATUS_LABEL[selected.status]}
-                  isPulsing={selected.status === 'transferring'}
-                />
-                <Badge
-                  variant={STATUS_BADGE[selected.status]}
-                  label={STATUS_LABEL[selected.status]}
-                />
+              <HStack gap={3} vAlign="center" wrap="wrap">
+                <HStack gap={2} vAlign="center">
+                  <StatusDot
+                    variant={STATUS_DOT[selected.status]}
+                    label={STATUS_LABEL[selected.status]}
+                    isPulsing={selected.status === 'transferring'}
+                  />
+                  <StatusBadge status={selected.status} />
+                </HStack>
+                <JobControls job={selected} />
               </HStack>
             </HStack>
 
@@ -332,7 +276,13 @@ export function MonitorPage() {
               <VStack gap={0.5}>
                 <Text type="label" color="secondary">재개 횟수</Text>
                 <Text weight="semibold" hasTabularNumbers>
-                  {selected.retries}회
+                  {selected.retries} / {selected.maxRetries}회
+                </Text>
+              </VStack>
+              <VStack gap={0.5}>
+                <Text type="label" color="secondary">우선순위 · 동시 청크</Text>
+                <Text weight="semibold">
+                  {PRIORITY_LABEL[selected.priority]} · {selected.parallelChunks}개
                 </Text>
               </VStack>
             </Grid>

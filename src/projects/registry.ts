@@ -1,5 +1,8 @@
 import type { ComponentType } from 'react';
 import { MonitorPage } from './ftp-transfer/MonitorPage';
+import { HistoryPage } from './ftp-transfer/pages/HistoryPage';
+import { NewTransferPage } from './ftp-transfer/pages/NewTransferPage';
+import { SettingsPage } from './ftp-transfer/pages/SettingsPage';
 
 /**
  * 프로젝트 레지스트리 (프로젝트 → 페이지 2단계 구조).
@@ -38,14 +41,32 @@ export const PROJECTS: ProjectEntry[] = [
   {
     id: 'ftp-transfer',
     name: 'FTP 전송',
-    description: '청크 단위 대용량 FTP 전송을 모니터링하고, 끊기면 이어받습니다.',
+    description: '청크 단위 대용량 FTP 전송 종합 관리 — 모니터링, 컨트롤, 이력, 서버·정책 설정.',
     icon: 'upload',
     pages: [
       {
         id: 'monitor',
         label: '전송 모니터',
-        icon: 'upload',
+        icon: 'arrowsUpDown',
         component: MonitorPage,
+      },
+      {
+        id: 'history',
+        label: '전송 이력',
+        icon: 'clock',
+        component: HistoryPage,
+      },
+      {
+        id: 'new',
+        label: '새 전송',
+        icon: 'upload',
+        component: NewTransferPage,
+      },
+      {
+        id: 'settings',
+        label: '서버·설정',
+        icon: 'wrench',
+        component: SettingsPage,
       },
     ],
   },
