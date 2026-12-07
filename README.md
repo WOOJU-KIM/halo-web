@@ -22,9 +22,9 @@ src/
     registry.ts            프로젝트/페이지 레지스트리 ← 메뉴의 기준
     home/HomePage.tsx      홈 (프로젝트 카드 목록)
     ftp-transfer/          FTP 전송 프로젝트 (종합 관리 UI)
-      MonitorPage.tsx      전송 모니터 + 컨트롤 (일시정지/재개/취소/재전송)
+      MonitorPage.tsx      전송 모니터 (작업별/목적지 서버별 보기) + 컨트롤 (일시정지/재개/취소/재전송)
       pages/
-        HistoryPage.tsx    전송 이력 (필터/검색/상세/재전송)
+        HistoryPage.tsx    전송 이력 (기간/상태/목적지 서버 필터·검색/상세/재전송)
         NewTransferPage.tsx 새 전송 등록 폼
         SettingsPage.tsx   서버 목록·연결 테스트·전송 정책
       data/                데이터 모델 + 어댑터 + 공유 스토어 (mock/API 연결 지점)

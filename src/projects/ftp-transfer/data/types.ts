@@ -162,6 +162,28 @@ export const RESULT_LABEL: Record<HistoryRecord['result'], string> = {
   cancelled: '취소',
 };
 
+/** target/source 경로(ftp://host/path)에서 호스트 부분만 추출. 파싱 실패 시 경로 원문. */
+export function hostOfPath(path: string): string {
+  const match = path.match(/^ftp:\/\/([^/:]+)/i);
+  return match ? match[1] : path;
+}
+
+/**
+ * 작업/이력의 목적지(target) 호스트에 해당하는 등록 서버를 찾습니다.
+ * target 호스트는 서버 이름(dr-02)이나 실제 호스트(dr-02.internal)일 수 있습니다.
+ */
+export function destinationServer(
+  target: string,
+  servers: FtpServer[],
+): FtpServer | null {
+  const host = hostOfPath(target);
+  return (
+    servers.find(
+      (s) => s.name === host || s.host === host || s.host.startsWith(`${host}.`),
+    ) ?? null
+  );
+}
+
 export function doneChunks(job: TransferJob): number {
   return job.chunks.filter((c) => c === 'done').length;
 }

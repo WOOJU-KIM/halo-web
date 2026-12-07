@@ -5,6 +5,10 @@ import { Divider } from '@astryxdesign/core/Divider';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Heading } from '@astryxdesign/core/Heading';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from '@astryxdesign/core/SegmentedControl';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Table, pixel, proportional } from '@astryxdesign/core/Table';
@@ -14,12 +18,15 @@ import { useFtpStore } from './data/store';
 import {
   PRIORITY_LABEL,
   STATUS_LABEL,
+  destinationServer,
   doneChunks,
   etaSeconds,
   formatBytes,
   formatClock,
   formatEta,
+  hostOfPath,
   progressRatio,
+  type FtpServer,
   type TransferJob,
 } from './data/types';
 import { ChunkGrid, ChunkLegend } from './components/ChunkGrid';
@@ -33,10 +40,28 @@ import {
 } from './components/shared';
 
 type JobRow = TransferJob & Record<string, unknown>;
+type MonitorView = 'jobs' | 'destination';
+
+/** 목적지 서버별 그룹 (작업 목록에서 파생, 별도 상태 없음) */
+interface DestinationGroup {
+  key: string;
+  server: FtpServer | null;
+  /** 표시 이름 (서버 이름 또는 target 호스트) */
+  name: string;
+  jobs: TransferJob[];
+  activeCount: number;
+  throughputMBps: number;
+  completedCount: number;
+  failedCount: number;
+  waitingCount: number;
+  doneChunkTotal: number;
+  chunkTotal: number;
+}
 
 export function MonitorPage() {
   const snapshot = useFtpStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<MonitorView>('jobs');
 
   const jobs = useMemo(() => snapshot?.jobs ?? [], [snapshot]);
   const selected =
@@ -52,6 +77,52 @@ export function MonitorPage() {
   const totalRetries = jobs.reduce((sum, j) => sum + j.retries, 0);
   const completedCount = jobs.filter((j) => j.status === 'completed').length;
   const failedCount = jobs.filter((j) => j.status === 'failed').length;
+
+  // 목적지 서버별 그룹: target 호스트 기준으로 묶고 등록 서버 정보와 연결.
+  // 작업이 있는 목적지만 표시하고, 처리량 → 진행 중 건수 순으로 정렬 (유휴 목적지는 뒤로).
+  const destinationGroups = useMemo<DestinationGroup[]>(() => {
+    const servers = snapshot?.servers ?? [];
+    const byKey = new Map<string, DestinationGroup>();
+    for (const job of jobs) {
+      const server = destinationServer(job.target, servers);
+      const key = server?.id ?? hostOfPath(job.target);
+      let group = byKey.get(key);
+      if (!group) {
+        group = {
+          key,
+          server,
+          name: server?.name ?? hostOfPath(job.target),
+          jobs: [],
+          activeCount: 0,
+          throughputMBps: 0,
+          completedCount: 0,
+          failedCount: 0,
+          waitingCount: 0,
+          doneChunkTotal: 0,
+          chunkTotal: 0,
+        };
+        byKey.set(key, group);
+      }
+      group.jobs.push(job);
+      if (job.status === 'transferring' || job.status === 'resuming') {
+        group.activeCount += 1;
+      }
+      if (job.status === 'completed') group.completedCount += 1;
+      if (job.status === 'failed') group.failedCount += 1;
+      if (job.status === 'queued' || job.status === 'paused') {
+        group.waitingCount += 1;
+      }
+      group.throughputMBps += job.speedMBps;
+      group.doneChunkTotal += doneChunks(job);
+      group.chunkTotal += job.chunks.length;
+    }
+    return [...byKey.values()].sort(
+      (a, b) =>
+        b.throughputMBps - a.throughputMBps ||
+        b.activeCount - a.activeCount ||
+        a.name.localeCompare(b.name),
+    );
+  }, [jobs, snapshot]);
 
   const columns = [
     {
@@ -204,22 +275,116 @@ export function MonitorPage() {
         />
       </Grid>
 
-      <Card padding={4}>
-        <VStack gap={3}>
-          <Heading level={2}>전송 작업</Heading>
-          <Table
-            data={jobs as JobRow[]}
-            columns={columns}
-            idKey="id"
-            hasHover
-            density="balanced"
-          />
+      <HStack hAlign="between" vAlign="center" wrap="wrap">
+        <Heading level={2}>전송 작업</Heading>
+        <SegmentedControl
+          label="보기 방식"
+          value={view}
+          onChange={(v) => setView(v as MonitorView)}
+        >
+          <SegmentedControlItem value="jobs" label="작업별" />
+          <SegmentedControlItem value="destination" label="목적지 서버별" />
+        </SegmentedControl>
+      </HStack>
+
+      {view === 'jobs' ? (
+        <Card padding={4}>
+          <VStack gap={3}>
+            <Table
+              data={jobs as JobRow[]}
+              columns={columns}
+              idKey="id"
+              hasHover
+              density="balanced"
+            />
+            <Text type="supporting" color="secondary">
+              파일명을 누르면 아래에 청크 단위 상세가 표시됩니다. 일시정지·재개·취소·재전송은
+              바로 적용됩니다.
+            </Text>
+          </VStack>
+        </Card>
+      ) : destinationGroups.length === 0 ? (
+        <Card padding={4}>
+          <Text color="secondary">
+            목적지 서버로 향하는 전송 작업이 없습니다. 새 전송을 등록하면 목적지별로
+            묶어서 보여줍니다.
+          </Text>
+        </Card>
+      ) : (
+        <VStack gap={4}>
+          {destinationGroups.map((group) => {
+            const ratio =
+              group.chunkTotal > 0
+                ? group.doneChunkTotal / group.chunkTotal
+                : 0;
+            return (
+              <Card key={group.key} padding={4}>
+                <VStack gap={3}>
+                  <HStack hAlign="between" vAlign="center" wrap="wrap">
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <StatusDot
+                        variant={group.activeCount > 0 ? 'accent' : 'neutral'}
+                        label={
+                          group.activeCount > 0 ? '전송 중' : '유휴'
+                        }
+                        isPulsing={group.activeCount > 0}
+                      />
+                      <Heading level={3}>{group.name}</Heading>
+                      <Text type="supporting" color="secondary">
+                        {group.server
+                          ? `${group.server.host}:${group.server.port}`
+                          : '미등록 서버'}
+                      </Text>
+                    </HStack>
+                    <Text hasTabularNumbers weight="semibold">
+                      {group.throughputMBps > 0
+                        ? `${group.throughputMBps.toFixed(0)} MB/s`
+                        : '—'}
+                    </Text>
+                  </HStack>
+
+                  <Text type="supporting" color="secondary" hasTabularNumbers>
+                    진행 중 {group.activeCount}건 · 완료 {group.completedCount}건 ·
+                    실패 {group.failedCount}건 · 대기 {group.waitingCount}건 · 전체{' '}
+                    {group.jobs.length}건
+                  </Text>
+
+                  <VStack gap={0.5}>
+                    <ProgressBar
+                      label={`${group.name} 전체 진행률`}
+                      isLabelHidden
+                      value={Math.round(ratio * 100)}
+                      variant={
+                        group.failedCount > 0 && group.activeCount === 0
+                          ? 'error'
+                          : ratio >= 1
+                            ? 'success'
+                            : 'accent'
+                      }
+                    />
+                    <Text type="supporting" color="secondary" hasTabularNumbers>
+                      전체 진행률 {(ratio * 100).toFixed(1)}% ·{' '}
+                      {group.doneChunkTotal}/{group.chunkTotal} 청크
+                    </Text>
+                  </VStack>
+
+                  <Table
+                    data={group.jobs as JobRow[]}
+                    columns={columns}
+                    idKey="id"
+                    hasHover
+                    density="balanced"
+                  />
+                </VStack>
+              </Card>
+            );
+          })}
           <Text type="supporting" color="secondary">
-            파일명을 누르면 아래에 청크 단위 상세가 표시됩니다. 일시정지·재개·취소·재전송은
-            바로 적용됩니다.
+            목적지 서버별로 묶어 처리량이 높은 서버부터 보여줍니다. 파일명을 누르면 아래에
+            청크 단위 상세가 표시됩니다.
           </Text>
         </VStack>
-      </Card>
+      )}
 
       {selected && (
         <Card padding={4}>

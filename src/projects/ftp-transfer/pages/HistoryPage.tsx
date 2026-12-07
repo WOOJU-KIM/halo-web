@@ -21,9 +21,11 @@ import { retransmitFromHistory } from '../data/adapter';
 import { useFtpStore } from '../data/store';
 import {
   RESULT_LABEL,
+  destinationServer,
   formatBytes,
   formatDateTime,
   formatDuration,
+  hostOfPath,
   type ChunkState,
   type HistoryRecord,
 } from '../data/types';
@@ -45,10 +47,26 @@ export function HistoryPage() {
   const toast = useToast();
   const [period, setPeriod] = useState<Period>('30d');
   const [resultFilter, setResultFilter] = useState('all');
+  const [destinationFilter, setDestinationFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const history = useMemo(() => snapshot?.history ?? [], [snapshot]);
+
+  // 이력에 등장하는 목적지 서버 목록 (target 호스트 기준, 등록 서버면 이름 표시)
+  const destinationOptions = useMemo(() => {
+    const servers = snapshot?.servers ?? [];
+    const byHost = new Map<string, string>();
+    for (const r of history) {
+      const host = hostOfPath(r.target);
+      if (!byHost.has(host)) {
+        byHost.set(host, destinationServer(r.target, servers)?.name ?? host);
+      }
+    }
+    return [...byHost.entries()]
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([host, name]) => ({ value: host, label: name }));
+  }, [history, snapshot]);
 
   const filtered = useMemo(() => {
     const now = Date.now();
@@ -64,10 +82,12 @@ export function HistoryPage() {
       (r) =>
         r.endedAt >= from &&
         (resultFilter === 'all' || r.result === resultFilter) &&
+        (destinationFilter === 'all' ||
+          hostOfPath(r.target) === destinationFilter) &&
         (query.trim() === '' ||
           r.fileName.toLowerCase().includes(query.trim().toLowerCase())),
     );
-  }, [history, period, resultFilter, query]);
+  }, [history, period, resultFilter, destinationFilter, query]);
 
   const selected = filtered.find((r) => r.id === selectedId) ?? null;
 
@@ -257,6 +277,16 @@ export function HistoryPage() {
                 { value: 'cancelled', label: '취소' },
               ]}
               width={160}
+            />
+            <Selector
+              label="목적지 서버"
+              value={destinationFilter}
+              onChange={setDestinationFilter}
+              options={[
+                { value: 'all', label: '전체 목적지' },
+                ...destinationOptions,
+              ]}
+              width={180}
             />
             <TextInput
               label="파일명 검색"
