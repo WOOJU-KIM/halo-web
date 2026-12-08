@@ -5,6 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Halo Web — FTP 전송 모니터</title>
+    <script>
+      // 첫 페인트 전에 저장된 테마 모드를 적용해 깜빡임 방지
+      try {
+        var mode = localStorage.getItem('halo-web-theme-mode');
+        if (mode === 'light' || mode === 'dark') {
+          document.documentElement.dataset.theme = mode;
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

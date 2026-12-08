@@ -6,6 +6,12 @@ import {
   SideNavItem,
   SideNavSection,
 } from '@astryxdesign/core/SideNav';
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from '@astryxdesign/core/SegmentedControl';
+
+import type { ThemeModeChoice } from './theme-mode';
 
 import { HomePage } from './projects/home/HomePage';
 import {
@@ -38,7 +44,13 @@ function HomeIcon(props: React.SVGProps<SVGSVGElement>) {
  * 라우팅은 해시만 사용합니다: #/ (홈), #/<project>/<page>.
  * 메뉴 구성은 src/projects/registry.ts가 결정합니다.
  */
-export default function App() {
+export default function App({
+  themeMode,
+  onThemeModeChange,
+}: {
+  themeMode: ThemeModeChoice;
+  onThemeModeChange: (mode: ThemeModeChoice) => void;
+}) {
   const [route, setRoute] = useState<Route>(() =>
     routeFromHash(window.location.hash),
   );
@@ -58,6 +70,17 @@ export default function App() {
         <SideNav
           header={
             <SideNavHeading heading="Halo Web" subheading="프로젝트 허브" />
+          }
+          footer={
+            <SegmentedControl
+              label="테마 모드"
+              value={themeMode}
+              onChange={(v) => onThemeModeChange(v as ThemeModeChoice)}
+            >
+              <SegmentedControlItem value="light" label="라이트" />
+              <SegmentedControlItem value="dark" label="다크" />
+              <SegmentedControlItem value="system" label="시스템" />
+            </SegmentedControl>
           }
         >
           <SideNavSection title="메뉴" isHeaderHidden>

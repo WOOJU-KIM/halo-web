@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Theme } from '@astryxdesign/core/theme';
 import { neutralTheme } from '@astryxdesign/theme-neutral/built';
@@ -11,11 +11,29 @@ import '@astryxdesign/theme-neutral/theme.css';
 import './index.css';
 
 import App from './App.tsx';
+import {
+  loadThemeMode,
+  saveThemeMode,
+  type ThemeModeChoice,
+} from './theme-mode';
+
+function Root() {
+  const [mode, setMode] = useState<ThemeModeChoice>(loadThemeMode);
+
+  const changeMode = (next: ThemeModeChoice) => {
+    saveThemeMode(next);
+    setMode(next);
+  };
+
+  return (
+    <Theme theme={neutralTheme} mode={mode}>
+      <App themeMode={mode} onThemeModeChange={changeMode} />
+    </Theme>
+  );
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Theme theme={neutralTheme} mode="system">
-      <App />
-    </Theme>
+    <Root />
   </StrictMode>,
 );

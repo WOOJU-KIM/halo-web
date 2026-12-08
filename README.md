@@ -3,6 +3,7 @@
 여러 프로젝트의 모니터링/도구 페이지를 모아두는 웹앱입니다.
 Meta의 오픈소스 디자인 시스템 [Astryx](https://github.com/meta/astryx)
 (`@astryxdesign/core` + `@astryxdesign/theme-neutral`) 기반으로 만들었습니다.
+사이드바 하단에서 라이트/다크/시스템 테마 모드를 전환할 수 있고, 선택은 브라우저에 저장됩니다.
 
 ## 실행
 
