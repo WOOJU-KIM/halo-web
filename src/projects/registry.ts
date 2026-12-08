@@ -3,6 +3,7 @@ import { MonitorPage } from './ftp-transfer/MonitorPage';
 import { HistoryPage } from './ftp-transfer/pages/HistoryPage';
 import { NewTransferPage } from './ftp-transfer/pages/NewTransferPage';
 import { SettingsPage } from './ftp-transfer/pages/SettingsPage';
+import { UploadPage } from './ftp-transfer/pages/UploadPage';
 
 /**
  * 프로젝트 레지스트리 (프로젝트 → 페이지 2단계 구조).
@@ -61,6 +62,12 @@ export const PROJECTS: ProjectEntry[] = [
         label: '새 전송',
         icon: 'upload',
         component: NewTransferPage,
+      },
+      {
+        id: 'upload',
+        label: '로컬 업로드',
+        icon: 'upload',
+        component: UploadPage,
       },
       {
         id: 'settings',
