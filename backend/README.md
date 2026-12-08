@@ -104,6 +104,14 @@ curl -I http://localhost:8080/files/<id> -H "Tus-Resumable: 1.0.0"
 
 ## 프론트엔드 연결 (tus-js-client)
 
+Halo Web의 "로컬 업로드" 페이지(`#/ftp-transfer/upload`,
+`src/projects/ftp-transfer/pages/UploadPage.tsx`)가 이미 연결돼 있습니다.
+백엔드 주소는 프론트 환경변수 `VITE_UPLOAD_API_URL`로 지정합니다
+(기본값 `http://localhost:8080`, 엔드포인트는 `<주소>/files`).
+페이지는 `GET /health`로 연결 상태를 표시하고, 목적지 서버·경로를
+메타데이터 `destinationServer`/`destination`으로 전달합니다.
+아래는 직접 붙일 때의 최소 예시입니다.
+
 ```ts
 import * as tus from 'tus-js-client';
 

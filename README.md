@@ -27,6 +27,7 @@ src/
       pages/
         HistoryPage.tsx    전송 이력 (기간/상태/목적지 서버 필터·검색/상세/재전송)
         NewTransferPage.tsx 새 전송 등록 폼
+        UploadPage.tsx     로컬 파일 업로드 (tus 청크 전송, 일시정지/재개/취소)
         SettingsPage.tsx   서버 목록·연결 테스트·전송 정책
       data/                데이터 모델 + 어댑터 + 공유 스토어 (mock/API 연결 지점)
       components/          청크 그리드, 처리량 차트, 공통 UI
@@ -55,3 +56,7 @@ src/
 
 로컬 대용량 파일(최대 300GB) 청크 업로드·재개(tus 프로토콜)와 선택적
 FTP 릴레이를 담당하는 백엔드는 [`backend/`](backend/README.md)에 있습니다.
+프론트 "로컬 업로드" 페이지(`#/ftp-transfer/upload`)가 이 백엔드에
+연결되며, 백엔드 주소는 `VITE_UPLOAD_API_URL` 환경변수로 바꿀 수 있습니다
+(기본값 `http://localhost:8080`). 백엔드가 꺼져 있으면 페이지에 연결
+불가 배너가 표시되고 시작 버튼이 비활성화됩니다.
