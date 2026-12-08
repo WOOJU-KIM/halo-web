@@ -21,10 +21,14 @@ src/
   projects/
     registry.ts            프로젝트/페이지 레지스트리 ← 메뉴의 기준
     home/HomePage.tsx      홈 (프로젝트 카드 목록)
-    ftp-transfer/          FTP 전송 프로젝트
-      MonitorPage.tsx      전송 모니터 페이지
-      data/                데이터 모델 + 어댑터 (mock/API 연결 지점)
-      components/          청크 그리드, 처리량 차트
+    ftp-transfer/          FTP 전송 프로젝트 (종합 관리 UI)
+      MonitorPage.tsx      전송 모니터 (작업별/목적지 서버별 보기) + 컨트롤 (일시정지/재개/취소/재전송)
+      pages/
+        HistoryPage.tsx    전송 이력 (기간/상태/목적지 서버 필터·검색/상세/재전송)
+        NewTransferPage.tsx 새 전송 등록 폼
+        SettingsPage.tsx   서버 목록·연결 테스트·전송 정책
+      data/                데이터 모델 + 어댑터 + 공유 스토어 (mock/API 연결 지점)
+      components/          청크 그리드, 처리량 차트, 공통 UI
 ```
 
 - 라우팅: `#/` 홈, `#/<project>/<page>` (예: `#/ftp-transfer/monitor`)
@@ -33,10 +37,15 @@ src/
   사이드바 그룹, 홈 카드, 라우팅에 자동 반영됩니다.
 - 기존 프로젝트에 페이지 추가: 그 프로젝트의 `pages` 배열에 항목 추가.
 
-## FTP 전송 모니터 데이터 연결
+## FTP 전송 데이터 연결
 
-지금은 시뮬레이션(mock) 데이터가 1초마다 갱신됩니다.
+지금은 시뮬레이션(mock) 공유 스토어가 1초마다 갱신되고, 모든 FTP 페이지가
+같은 상태를 봅니다. 일시정지/재개/취소/재전송, 새 전송 등록, 서버 추가,
+정책 저장이 실제로 mock 상태에 반영됩니다.
+
 실제 전송 시스템 API를 붙이려면
 `src/projects/ftp-transfer/data/adapter.ts`의
-`ADAPTER_CONFIG.endpoint`에 API URL을 넣으세요.
+`ADAPTER_CONFIG.endpoint`에 API URL을 넣으세요. 조회는 GET으로
+`MonitorSnapshot` 형태를 받고, 컨트롤은 POST로 나갑니다
+(엔드포인트 규약은 adapter.ts 상단 주석 참고).
 응답 형태는 `data/types.ts`의 `MonitorSnapshot`을 참고하세요.
