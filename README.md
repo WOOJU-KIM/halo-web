@@ -50,3 +50,8 @@ src/
 `MonitorSnapshot` 형태를 받고, 컨트롤은 POST로 나갑니다
 (엔드포인트 규약은 adapter.ts 상단 주석 참고).
 응답 형태는 `data/types.ts`의 `MonitorSnapshot`을 참고하세요.
+
+## 업로드 백엔드
+
+로컬 대용량 파일(최대 300GB) 청크 업로드·재개(tus 프로토콜)와 선택적
+FTP 릴레이를 담당하는 백엔드는 [`backend/`](backend/README.md)에 있습니다.
